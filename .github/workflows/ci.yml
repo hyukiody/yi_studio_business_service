@@ -1,0 +1,187 @@
+name: Business Service CI & Prisma Drift Gate
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+    branches: [main, develop]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: business-service-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  schema-and-build:
+    name: Prisma Schema Drift, Typecheck & Build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    services:
+      postgres:
+        image: postgres:15-alpine
+        env:
+          POSTGRES_USER: ci_prisma_user
+          POSTGRES_PASSWORD: ci_prisma_password
+          POSTGRES_DB: yi_studio_ci
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd="pg_isready -U ci_prisma_user -d yi_studio_ci"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=10
+
+    env:
+      DATABASE_URL: postgresql://ci_prisma_user:ci_prisma_password@localhost:5432/yi_studio_ci?schema=public
+      DIRECT_URL: postgresql://ci_prisma_user:ci_prisma_password@localhost:5432/yi_studio_ci?schema=public
+      UPSTASH_REDIS_REST_URL: https://ci-placeholder.upstash.io
+      UPSTASH_REDIS_REST_TOKEN: ci_placeholder_token
+      NODE_ENV: test
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: "npm"
+          cache-dependency-path: "package-lock.json"
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Validate and check formatting of Prisma schema
+        run: |
+          npx prisma validate
+          npx prisma format --check
+
+      - name: Verify committed migrations directory exists
+        run: |
+          if [ ! -d "prisma/migrations" ]; then
+            echo "::error::Missing prisma/migrations directory. Baseline migrations via 'npx prisma migrate dev --name init' before merging."
+            exit 1
+          fi
+
+      - name: Replay migrations and enforce zero schema drift
+        run: |
+          npx prisma migrate deploy
+          set +e
+          npx prisma migrate diff \
+            --from-url "$DATABASE_URL" \
+            --to-schema-datamodel prisma/schema.prisma \
+            --exit-code
+          DIFF_EXIT=$?
+          set -e
+          if [ "$DIFF_EXIT" -eq 2 ]; then
+            echo "::error::Prisma schema drift detected: prisma/schema.prisma does not match prisma/migrations."
+            npx prisma migrate diff \
+              --from-url "$DATABASE_URL" \
+              --to-schema-datamodel prisma/schema.prisma \
+              --script
+            exit 1
+          elif [ "$DIFF_EXIT" -ne 0 ]; then
+            echo "::error::prisma migrate diff failed with exit code $DIFF_EXIT."
+            exit "$DIFF_EXIT"
+          fi
+
+      - name: Generate Prisma client and check for tracked drift
+        run: |
+          npx prisma generate
+          DRIFT="$(git status --porcelain)"
+          if [ -n "$DRIFT" ]; then
+            echo "::error::Tracked files mutated during prisma generate:"
+            echo "$DRIFT"
+            git diff
+            exit 1
+          fi
+
+      - name: Run TypeScript typecheck, linter, and BFF unit tests
+        run: |
+          npx tsc --noEmit
+          npm run lint
+          npx vitest run --pool=forks --maxWorkers=2
+
+      - name: Build Next.js application (Dynamic BFF standalone + Static export)
+        env:
+          NODE_ENV: production
+          NEXT_PUBLIC_SITE_URL: https://yi-studio.example.com
+        run: |
+          npm run build
+          STATIC_EXPORT=true PAGES_BASE_PATH=/yi_studio_business_service NEXT_PUBLIC_BASE_PATH=/yi_studio_business_service npm run build
+          STATIC_EXPORT=true npm run build
+
+  security:
+    runs-on: ubuntu-latest
+    name: Security Audit
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: "npm"
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: NPM audit
+        run: npm audit --audit-level=moderate
+
+      - name: Check for hardcoded secrets
+        uses: trufflesecurity/trufflehog@main
+        with:
+          path: ./
+          extra_args: --only-verified
+
+      - name: Verify public privacy and local path isolation
+        run: |
+          if git grep -nE '(/home/[a-zA-Z0-9._-]+|/Users/[a-zA-Z0-9._-]+|\\Omega_[0-9]|Ω[0-9])' -- . ':!.husky/pre-commit' ':!.github/workflows/ci.yml'; then
+            echo "::error::Local workstation path or internal domain marker detected in tracked files."
+            exit 1
+          fi
+
+  deploy:
+    runs-on: ubuntu-latest
+    name: Deploy to Production
+    needs: [schema-and-build, security]
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: "npm"
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Generate Prisma Client
+        run: npx prisma generate
+
+      - name: Build
+        run: npm run build
+        env:
+          STATIC_EXPORT: "true"
+          NEXT_PUBLIC_SITE_URL: ${{ secrets.PRODUCTION_URL }}
+
+      - name: Upload build artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: next-build
+          path: out
+          if-no-files-found: error
+
+      - name: Notify deployment
+        run: echo "✅ Deploy artifacts ready (manual deployment step)"

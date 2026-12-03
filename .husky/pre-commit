@@ -1,0 +1,29 @@
+#!/bin/bash
+# Husky pre-commit hook
+# Enforces code quality, secret isolation, and local path privacy before commit
+
+echo "Checking staged changes for secrets and local paths..."
+
+# Block common hardcoded secret patterns
+if git diff --cached -- . ':!.husky/pre-commit' | grep -E '(password|secret|token|api.?key|DATABASE_URL|UPSTASH_REDIS)[\s]*=[\s]*[^"].*[^string]' > /dev/null 2>&1; then
+  echo "BLOCKED: Suspected hardcoded secret detected"
+  echo "Never commit real API keys, tokens, or credentials."
+  exit 1
+fi
+
+# Block accidental local workstation path or internal domain index exposure
+if git diff --cached -U0 -- . ':!.husky/pre-commit' ':!.github/workflows/ci.yml' | grep -E '^\+[^+].*(/home/[a-zA-Z0-9._-]+|/Users/[a-zA-Z0-9._-]+|\\Omega_[0-9]|Ω[0-9])' > /dev/null 2>&1; then
+  echo "BLOCKED: Local workstation path or internal domain marker detected in staged additions"
+  exit 1
+fi
+
+# Block .env files (only .env.example allowed)
+if git diff --cached --name-only | grep -E '^\.env(\..+)?$' | grep -v '\.env\.example'; then
+  echo "BLOCKED: Real environment file (.env*) cannot be committed"
+  exit 1
+fi
+
+echo "Privacy and secret checks passed"
+
+# Run linting and formatting
+npx lint-staged
