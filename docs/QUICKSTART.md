@@ -100,7 +100,7 @@ WHATSAPP_API_TOKEN              // Edge runtime only ✅
 ```
 yi_studio_business_service/
 │
-├─ .devcontainer/               # WSL2 Docker environment
+├─ .devcontainer/               # Containerized Linux development environment
 ├─ .husky/                      # Git hooks (ESLint, Prettier)
 │
 ├─ app/                         # Next.js App Router
@@ -289,7 +289,7 @@ git commit -m "feat: add contact form"
 - **Repository**: `yi_studio_business_service`
 - **Architecture**: S.O.L.I.D. principles + Zero-Trust Privacy
 - **Tech Stack**: Next.js 16.2.1, TypeScript, Tailwind CSS
-- **Deployment Ready**: DevContainer, Docker, WSL2
+- **Deployment Ready**: DevContainer, Docker (`standalone` BFF), Static Export (`STATIC_EXPORT=true`)
 
 ---
 

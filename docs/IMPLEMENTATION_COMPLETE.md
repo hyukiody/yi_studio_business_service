@@ -17,7 +17,7 @@
 - ✅ ESLint with `next/core-web-vitals` preset
 
 ### Phase 3: Security & Determinism
-- ✅ `.devcontainer/devcontainer.json` - WSL2 isolation environment
+- ✅ `.devcontainer/devcontainer.json` - Containerized isolation environment
   - VS Code extensions: ESLint, Prettier, Tailwind CSS, Docker
   - Node.js 20 runtime
   - Git and GitHub CLI features
@@ -215,7 +215,7 @@ function ProjectCard(project: IProjectSummary) { ... }
 
 ```
 yi_studio_business_service/
-├── .devcontainer/               # WSL2 development environment
+├── .devcontainer/               # Containerized development environment
 ├── .husky/                      # Git hooks (pre-commit)
 ├── app/                         # Next.js App Router
 │   ├── api/v1/                 # API routes (serverless boundary)
@@ -377,7 +377,7 @@ npm start
 |-------------|---------|
 | Zero-Trust Architecture | 100% PII compliance, zero liability data custody |
 | S.O.L.I.D. Scaffolding | Future-proof component composition, swappable providers |
-| DevContainer Isolation | Reproducible environment, WSL2 parity with production |
+| DevContainer Isolation | Reproducible environment, Linux container parity with production |
 | Immutable Privacy | Daily-rotating hashes enable analytics without exposure |
 | Type Safety | TypeScript strict mode, segregated interfaces prevent prop-drilling |
 | CI/CD Ready | Git hooks enforce code quality, deterministic builds |
