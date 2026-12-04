@@ -158,12 +158,14 @@ export function VirtualizedFeed({
         </div>
       )}
 
-      {/* Debug info (remove in production) */}
-      <div className="fixed bottom-0 left-0 text-xs text-gray-500 bg-gray-100 p-2 hidden lg:block">
-        <div>Rendering: {visibleCount} items</div>
-        <div>View: [{renderStart}, {renderEnd}]</div>
-        <div>Total: {allEntries.length}</div>
-      </div>
+      {/* Debug info (development only) */}
+      {process.env.NODE_ENV !== 'production' && (
+        <div className="fixed bottom-0 left-0 text-xs text-gray-500 bg-gray-100 p-2 hidden lg:block">
+          <div>Rendering: {visibleCount} items</div>
+          <div>View: [{renderStart}, {renderEnd}]</div>
+          <div>Total: {allEntries.length}</div>
+        </div>
+      )}
     </section>
   );
 }
