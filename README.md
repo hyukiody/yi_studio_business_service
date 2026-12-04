@@ -59,7 +59,7 @@ npx prisma format --check
 npx tsc --noEmit
 npm run lint
 npx vitest run --pool=forks --maxWorkers=2
-npm run build          # Dynamic standalone BFF build (.next/standalone)
+npm run build          # Dynamic standalone BFF build (.next-standalone/standalone)
 npm run build:static   # Static export build (STATIC_EXPORT=true -> out/)
 ```
 

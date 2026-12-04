@@ -11,6 +11,7 @@
 
 # Next.js
 /.next/
+/.next-standalone/
 /out/
 
 # Production

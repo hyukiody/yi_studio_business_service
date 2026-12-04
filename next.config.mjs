@@ -19,6 +19,7 @@ const normalizedBasePath =
 const nextConfig = {
   reactStrictMode: true,
   output: isStaticExport ? 'export' : 'standalone',
+  distDir: isStaticExport ? '.next' : '.next-standalone',
   ...(normalizedBasePath ? { basePath: normalizedBasePath } : {}),
   env: {
     NEXT_PUBLIC_STATIC_EXPORT: isStaticExport ? 'true' : 'false',

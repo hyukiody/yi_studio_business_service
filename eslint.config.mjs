@@ -5,6 +5,7 @@ const eslintConfig = [
   {
     ignores: [
       '.next/**',
+      '.next-standalone/**',
       'out/**',
       'build/**',
       'next-env.d.ts',
