@@ -22,8 +22,12 @@
 
 import { useState } from 'react';
 import { NewsEntryCard } from '@/components/ui/NewsEntryCard';
+import {
+  fetchFeedPage,
+  isStaticShowcaseWithoutExternalBff,
+} from '@/components/ui/NewsFeedClient';
 import { useVirtualization } from '@/lib/hooks/useVirtualization';
-import type { IFeedEntry, IPaginationResponse } from '@/lib/utils/contentIngestion';
+import type { IFeedEntry } from '@/lib/utils/contentIngestion';
 
 interface VirtualizedFeedProps {
   initialEntries?: IFeedEntry[];
@@ -41,7 +45,7 @@ export function VirtualizedFeed({
 
   // Pagination state
   const [offset, setOffset] = useState(initialEntries.length);
-  const [hasMore, setHasMore] = useState(true);
+  const [hasMore, setHasMore] = useState(!isStaticShowcaseWithoutExternalBff());
   const [isLoading, setIsLoading] = useState(false);
 
   // Virtualization integration
@@ -66,19 +70,15 @@ export function VirtualizedFeed({
    * Network: O(1) constant payload
    */
   async function loadMoreEntries() {
-    if (isLoading || !hasMore) return;
+    if (isStaticShowcaseWithoutExternalBff() || isLoading || !hasMore) return;
 
     setIsLoading(true);
     try {
-      const response = await fetch(
-        `/api/v1/feed?limit=${pageSize}&offset=${offset}`
-      );
-
-      if (!response.ok) {
-        throw new Error('Failed to fetch feed');
+      const data = await fetchFeedPage(pageSize, offset);
+      if (!data) {
+        setHasMore(false);
+        return;
       }
-
-      const data: IPaginationResponse<IFeedEntry> = await response.json();
 
       // Accumulate entries (don't replace)
       setAllEntries((prev) => [...prev, ...data.data]);

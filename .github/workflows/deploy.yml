@@ -37,7 +37,7 @@ jobs:
       - name: Setup Node
         uses: actions/setup-node@v4
         with:
-          node-version: "20"
+          node-version-file: ".node-version"
           cache: ${{ steps.detect-package-manager.outputs.manager }}
 
       - name: Setup Pages
@@ -77,6 +77,18 @@ jobs:
 
       - name: Ensure .nojekyll exists in output
         run: touch ./out/.nojekyll
+
+      - name: Verify static export integrity and offline contact gate
+        env:
+          NEXT_PUBLIC_API_BASE_URL: ${{ secrets.NEXT_PUBLIC_API_BASE_URL }}
+        run: |
+          set -euo pipefail
+          test -s ./out/index.html
+          test -f ./out/.nojekyll
+          if [ -z "${NEXT_PUBLIC_API_BASE_URL:-}" ]; then
+            test -s ./out/contact/index.html
+            grep -q 'data-contact-mode="static-offline"' ./out/contact/index.html
+          fi
 
       - name: Upload artifact
         uses: actions/upload-pages-artifact@v3

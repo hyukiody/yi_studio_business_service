@@ -10,14 +10,6 @@ import { useState } from 'react';
  * valid HTTPS (or local `http://localhost` / `http://127.0.0.1`) external BFF origin.
  */
 
-const isStaticShowcase = process.env.NEXT_PUBLIC_STATIC_EXPORT === 'true';
-const configuredApiBase = (process.env.NEXT_PUBLIC_API_BASE_URL ?? '')
-  .trim()
-  .replace(/\/+$/, '');
-const configuredBasePath = (process.env.NEXT_PUBLIC_BASE_PATH ?? '')
-  .trim()
-  .replace(/\/+$/, '');
-
 function isValidExternalBffUrl(rawBase: string): boolean {
   if (!rawBase) {
     return false;
@@ -40,15 +32,82 @@ function isValidExternalBffUrl(rawBase: string): boolean {
   }
 }
 
-export function ContactForm() {
-  const [status, setStatus] = useState<'idle' | 'loading' | 'success' | 'error'>('idle');
-  const [errorMessage, setErrorMessage] = useState('');
+export interface ContactBffConfig {
+  isStaticShowcase: boolean;
+  hasExternalBff: boolean;
+  hasLiveBff: boolean;
+  contactEndpoint: string;
+}
 
+/**
+ * Synchronously resolves static-showcase vs. BFF mode during render
+ * (zero useEffect / window checks so SSR static export and hydrated DOM match).
+ */
+export function resolveContactBffConfig(): ContactBffConfig {
+  const isStaticShowcase = process.env.NEXT_PUBLIC_STATIC_EXPORT === 'true';
+  const configuredApiBase = (process.env.NEXT_PUBLIC_API_BASE_URL ?? '')
+    .trim()
+    .replace(/\/+$/, '');
+  const configuredBasePath = (process.env.NEXT_PUBLIC_BASE_PATH ?? '')
+    .trim()
+    .replace(/\/+$/, '');
   const hasExternalBff = isValidExternalBffUrl(configuredApiBase);
   const hasLiveBff = isStaticShowcase ? hasExternalBff : true;
   const contactEndpoint = hasExternalBff
     ? `${configuredApiBase}/api/v1/contact`
     : `${configuredBasePath}/api/v1/contact`;
+
+  return {
+    isStaticShowcase,
+    hasExternalBff,
+    hasLiveBff,
+    contactEndpoint,
+  };
+}
+
+export async function submitContactPayload(
+  payload: { name: unknown; email: unknown; message: unknown },
+  config: ContactBffConfig = resolveContactBffConfig()
+): Promise<{ status: 'offline' | 'success' | 'error'; errorMessage?: string }> {
+  if (!config.hasLiveBff) {
+    return { status: 'offline' };
+  }
+
+  try {
+    const response = await fetch(config.contactEndpoint, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+
+    const result = (await response.json()) as {
+      success?: boolean;
+      message?: string;
+      error?: string;
+    };
+
+    if (response.ok && result.success) {
+      return { status: 'success' };
+    }
+    return {
+      status: 'error',
+      errorMessage: result.error || 'Failed to send message',
+    };
+  } catch (error) {
+    console.error('Contact form submission failed:', error);
+    return {
+      status: 'error',
+      errorMessage: 'An unexpected error occurred. Please try again.',
+    };
+  }
+}
+
+export function ContactForm() {
+  const [status, setStatus] = useState<'idle' | 'loading' | 'success' | 'error'>('idle');
+  const [errorMessage, setErrorMessage] = useState('');
+
+  const bffConfig = resolveContactBffConfig();
+  const { hasLiveBff } = bffConfig;
 
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -66,29 +125,12 @@ export function ContactForm() {
       message: formData.get('message'),
     };
 
-    try {
-      const response = await fetch(contactEndpoint, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(data),
-      });
-
-      const result = (await response.json()) as {
-        success?: boolean;
-        message?: string;
-        error?: string;
-      };
-
-      if (response.ok && result.success) {
-        setStatus('success');
-      } else {
-        setStatus('error');
-        setErrorMessage(result.error || 'Failed to send message');
-      }
-    } catch (error) {
-      console.error('Contact form submission failed:', error);
+    const outcome = await submitContactPayload(data, bffConfig);
+    if (outcome.status === 'success') {
+      setStatus('success');
+    } else if (outcome.status === 'error') {
       setStatus('error');
-      setErrorMessage('An unexpected error occurred. Please try again.');
+      setErrorMessage(outcome.errorMessage || 'Failed to send message');
     }
   }
 
@@ -98,6 +140,7 @@ export function ContactForm() {
         role="status"
         aria-live="polite"
         aria-labelledby="static-showcase-contact-heading"
+        data-contact-mode="static-offline"
         className="w-full max-w-md p-6 bg-[#FFE3C2]/60 border-4 border-[#E87A00] rounded-xl text-gray-900 shadow-sm"
       >
         <h2

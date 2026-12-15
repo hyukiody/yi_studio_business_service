@@ -19,9 +19,37 @@ interface NewsFeedClientProps {
 
 const ITEM_HEIGHT = 320; // Fixed height in pixels for O(1) calculation
 const PAGE_SIZE = 5;
-const IS_STATIC_SHOWCASE_WITHOUT_EXTERNAL_BFF =
-  process.env.NEXT_PUBLIC_STATIC_EXPORT === 'true' &&
-  !(process.env.NEXT_PUBLIC_API_BASE_URL ?? '').trim();
+
+export function isStaticShowcaseWithoutExternalBff(): boolean {
+  return (
+    process.env.NEXT_PUBLIC_STATIC_EXPORT === 'true' &&
+    !(process.env.NEXT_PUBLIC_API_BASE_URL ?? '').trim()
+  );
+}
+
+export async function fetchFeedPage(
+  limit: number,
+  offset: number
+): Promise<IPaginationResponse<IFeedEntry> | null> {
+  if (isStaticShowcaseWithoutExternalBff()) {
+    return null;
+  }
+
+  const configuredBase = (process.env.NEXT_PUBLIC_API_BASE_URL ?? '')
+    .trim()
+    .replace(/\/+$/, '');
+  const basePath = (process.env.NEXT_PUBLIC_BASE_PATH ?? '')
+    .trim()
+    .replace(/\/+$/, '');
+  const endpointPrefix = configuredBase || basePath;
+  const response = await fetch(
+    `${endpointPrefix}/api/v1/feed?limit=${limit}&offset=${offset}`
+  );
+  if (!response.ok) {
+    return null;
+  }
+  return (await response.json()) as IPaginationResponse<IFeedEntry>;
+}
 
 export function NewsFeedClient({ initialData, initialTotal }: NewsFeedClientProps) {
   const [entries, setEntries] = useState<IFeedEntry[]>(initialData);
@@ -33,7 +61,7 @@ export function NewsFeedClient({ initialData, initialTotal }: NewsFeedClientProp
    */
   const fetchMore = useCallback(async () => {
     if (
-      IS_STATIC_SHOWCASE_WITHOUT_EXTERNAL_BFF ||
+      isStaticShowcaseWithoutExternalBff() ||
       isLoadingMore ||
       entries.length >= total
     ) {
@@ -42,21 +70,8 @@ export function NewsFeedClient({ initialData, initialTotal }: NewsFeedClientProp
 
     setIsLoadingMore(true);
     try {
-      const configuredBase = (process.env.NEXT_PUBLIC_API_BASE_URL ?? '')
-        .trim()
-        .replace(/\/+$/, '');
-      const basePath = (process.env.NEXT_PUBLIC_BASE_PATH ?? '')
-        .trim()
-        .replace(/\/+$/, '');
-      const endpointPrefix = configuredBase || basePath;
-      const response = await fetch(
-        `${endpointPrefix}/api/v1/feed?limit=${PAGE_SIZE}&offset=${entries.length}`
-      );
-      if (!response.ok) {
-        return;
-      }
-      const result = (await response.json()) as IPaginationResponse<IFeedEntry>;
-      if (Array.isArray(result.data)) {
+      const result = await fetchFeedPage(PAGE_SIZE, entries.length);
+      if (result && Array.isArray(result.data)) {
         setEntries((prev) => [...prev, ...result.data]);
         setTotal(result.pagination?.total ?? total);
       }
