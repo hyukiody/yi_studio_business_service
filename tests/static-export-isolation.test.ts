@@ -5,15 +5,15 @@ import {
   ContactForm,
   resolveContactBffConfig,
   submitContactPayload,
-} from '@/components/forms/ContactForm';
-import { VirtualizedFeed } from '@/components/feed/VirtualizedFeed';
+} from '@/ui/forms/ContactForm';
+import { VirtualizedFeed } from '@/cartridges/showcase/feed/VirtualizedFeed';
 import {
   NewsFeedClient,
   fetchFeedPage,
   isStaticShowcaseWithoutExternalBff,
-} from '@/components/ui/NewsFeedClient';
-import { DefaultTelemetryProvider } from '@/lib/telemetry/provider';
-import type { IFeedEntry } from '@/lib/utils/contentIngestion';
+} from '@/ui/primitives/NewsFeedClient';
+import { DefaultTelemetryProvider } from '@/kernel/telemetry/provider';
+import type { IFeedEntry } from '@/kernel/utils/contentIngestion';
 
 const SAMPLE_ENTRIES: IFeedEntry[] = [
   {

@@ -3,23 +3,23 @@ import { PrismaClient } from '@prisma/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { POST as postContact, OPTIONS as optionsContact } from '@/app/api/v1/contact/route';
 import { POST as postTelemetry } from '@/app/api/v1/telemetry/route';
-import { setPrismaClientForTesting } from '@/lib/db/prisma';
-import { piiHasher } from '@/lib/security/pii-hasher';
+import { setPrismaClientForTesting } from '@/kernel/db/prisma';
+import { piiHasher } from '@/kernel/security/pii-hasher';
 import {
   contactFormLimiter,
   telemetryIpLimiter,
   telemetryLimiter,
-} from '@/lib/security/rate-limiter';
+} from '@/kernel/security/rate-limiter';
 import {
   ContactRequestSchema,
   TelemetryEventRequestSchema,
-} from '@/lib/security/schemas';
-import { DefaultTelemetryProvider } from '@/lib/telemetry/provider';
+} from '@/kernel/security/schemas';
+import { DefaultTelemetryProvider } from '@/kernel/telemetry/provider';
 import {
   extractContent,
   ingestNewsFeed,
   parseFrontmatter,
-} from '@/lib/utils/contentIngestion';
+} from '@/kernel/utils/contentIngestion';
 
 describe('YI Studio Business Service — BFF Security, Telemetry & Content Suite', () => {
   const originalEnv = { ...process.env };
